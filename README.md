@@ -55,6 +55,10 @@ Under ⚙️ → **Messages from the house** an admin picks who gets each kind: 
 
 **My phones**: an old phone can be turned off, so it gets no messages. A phone not seen for 30 days is skipped by itself.
 
+### Robot vacuum – "vacuum the kitchen"
+
+Write or say it to the house: **"vacuum the kitchen"**, "vacuum Krea and the laundry room", "vacuum the basement" or "vacuum the whole house". House Chat finds the rooms by their names in Home Assistant (a small slip is fine) and sends each room to the robot that has it – two floors, two robots. It says which robot started, and writes when it's done (or stuck). Nothing to set up in House Chat: choose each robot's rooms once under the robot in Home Assistant (robots that can clean chosen areas, such as Roborock).
+
 ### Who answers for the house – your own AI
 
 Under ⚙️ → **🤖 Who answers for the house** an admin picks the AI: any assistant set up in Home Assistant – Google AI, OpenAI, Ollama (local), Home Assistant's own Assist … By default it follows the assistant you chose in Assist. Like Assist's *prefer local commands*, Home Assistant's own Assist tries first – "turn off the lights" is done at once – and only what it doesn't understand goes to the AI. Written and spoken questions go to the same AI, and it remembers the conversation, so you can ask on ("and the kitchen?"). No API keys in House Chat – you connect the AI in Home Assistant, as usual. If the AI can't answer (its free quota is used up, it's offline, or no answer in 45 seconds), Home Assistant's own Assist answers instead, with a small note – and the AI is tried again after 30 minutes.
@@ -134,6 +138,10 @@ Til børn og andre uden en Home Assistant-konto: under ⚙️ → **Chatten som 
 Under ⚙️ → **Beskeder fra huset** vælger en admin, hvem der får hvad: *hjemme*, *alle* eller bestemte personer. Hver person kan slå en slags fra for sig selv – undtagen røg og vand. Tager ingen en besked inden 10 minutter, går den til alle.
 
 **Mine telefoner**: en gammel telefon kan slås fra. En telefon, der ikke er set i 30 dage, springes over af sig selv.
+
+### Robotstøvsuger – "støvsug køkkenet"
+
+Skriv eller sig det til huset: **"støvsug køkkenet"**, "støvsug Krea og vaskerummet", "støvsug kælderen" eller "støvsug hele huset". Hus-chat finder rummene ud fra deres navne i Home Assistant (en lille stavefejl er fin) og sender hvert rum til den robot, der har det – to etager, to robotter. Den siger, hvilken robot der kører, og skriver, når den er færdig (eller sidder fast). Intet at sætte op i Hus-chat: vælg robottens rum én gang under robotten i Home Assistant (robotter, der kan støvsuge valgte rum, fx Roborock).
 
 ### Hvem svarer for huset – din egen AI
 

@@ -51,6 +51,16 @@ ANSWERS = {
 }
 
 
+VAC = {
+    "da": {"started": "🤖 {robot} støvsuger {rooms}", "done": "✅ {robot} er færdig ({min} min)", "error": "⚠️ {robot} sidder fast – den har brug for hjælp",
+           "failed": "⚠️ {robot} svarer ikke ({err})", "unknown": "Ingen robot kender {rooms} – vælg rummene under robotten i Home Assistant",
+           "which": "Hvilket rum? {list}", "no_robot": "Der er ingen robotstøvsuger, der kan støvsuge bestemte rum. Vælg rummene under robotten i Home Assistant."},
+    "en": {"started": "🤖 {robot} is vacuuming {rooms}", "done": "✅ {robot} is done ({min} min)", "error": "⚠️ {robot} is stuck – it needs a hand",
+           "failed": "⚠️ {robot} isn't answering ({err})", "unknown": "No robot knows {rooms} – choose its rooms under the robot in Home Assistant",
+           "which": "Which room? {list}", "no_robot": "There's no robot vacuum that can clean chosen rooms. Choose its rooms under the robot in Home Assistant."},
+}
+
+
 def _t(hass: HomeAssistant) -> dict[str, str]:
     return TEXT.get((hass.config.language or "en").split("-")[0], TEXT["en"])
 
@@ -1007,6 +1017,8 @@ class Chat:
             return await self.post(HOUSE, _t(self.hass)["house_guarded"], kind="assist", push=False, to=[self.sender_of(uid)])
         if (own := await self.local_answer(uid, text)) is not None:
             return await self.post(HOUSE, own, kind="assist", push=False, to=[self.sender_of(uid)])
+        if (vac := await self.vacuum_answer(uid, text)) is not None:
+            return await self.post(HOUSE, vac, kind="assist", push=False, to=[self.sender_of(uid)])
         answer = await self._converse(None, text, uid, builtin=True)
         return await self.post(HOUSE, answer or "🤷", kind="assist", push=False, to=[self.sender_of(uid)])
 
@@ -1045,6 +1057,72 @@ class Chat:
             if domain in GUARD_DOMAINS or (domain == "cover" and st.attributes.get("device_class") in GUARD_COVERS):
                 return True
         return False
+
+    async def vacuum_answer(self, user_id: str | None, text: str) -> str | None:
+        """"Støvsug køkkenet": each room to the robot vacuum Home Assistant has it mapped to (vacuum.py), and a word
+        back when it is done. None: not a vacuum sentence (Assist or the AI goes on)."""
+        from homeassistant.helpers.event import async_track_state_change_event
+
+        from . import vacuum
+
+        areas, floors = vacuum.rooms(self.hass)
+        want = vacuum.wanted(text, areas, floors)
+        if want is None:
+            return None
+        bots = vacuum.robots(self.hass)
+        v = VAC.get((self.hass.config.language or "en").split("-")[0], VAC["en"])
+        names = {a["id"]: a["names"][0] for a in areas}
+        if not bots:
+            return v["no_robot"]
+        if not want:
+            ask = [names[a] for a in vacuum.maybe(text, areas) if any(a in k for k in bots.values())]
+            known = sorted({names.get(a, a) for k in bots.values() for a in k})
+            return v["which"].format(list=", ".join(ask or known))
+        go, unknown = vacuum.plan(want, bots)
+        lines = []
+        for robot, rooms in go.items():
+            try:
+                await self.hass.services.async_call("vacuum", "clean_area", {"cleaning_area_id": rooms}, blocking=True,
+                                                    target={"entity_id": robot},
+                                                    context=Context(user_id=None if (user_id or "").startswith("link:") else user_id))
+            except Exception as err:  # noqa: BLE001 - asleep, offline, stuck: said so
+                lines.append(v["failed"].format(robot=self._ent_name(robot), err=err))
+                continue
+            lines.append(v["started"].format(robot=self._ent_name(robot), rooms=", ".join(names.get(a, a) for a in rooms)))
+            self._vacuum_done(robot, user_id, async_track_state_change_event, v)
+        if unknown:
+            lines.append(v["unknown"].format(rooms=", ".join(names.get(a, a) for a in unknown)))
+        return "\n".join(lines)
+
+    def _ent_name(self, entity_id: str) -> str:
+        st = self.hass.states.get(entity_id)
+        return st.name if st else entity_id
+
+    def _vacuum_done(self, robot: str, user_id: str | None, track: Any, v: dict[str, str]) -> None:
+        """One word back when the robot has cleaned and is home again (or it gets stuck) - to whoever sent it."""
+        if self.__dict__.setdefault("_vac_watch", {}).get(robot):
+            self._vac_watch[robot]()
+        started = {"seen": False, "at": time.time()}
+
+        @callback
+        def _changed(event: Event) -> None:
+            new = (event.data.get("new_state") or None)
+            s = new.state if new else None
+            if s == "cleaning":
+                started["seen"] = True
+            elif s == "error":
+                self.hass.async_create_task(self.post(HOUSE, v["error"].format(robot=self._ent_name(robot)), kind="house", to=[self.sender_of(user_id)]))
+                _stop()
+            elif started["seen"] and s in ("docked", "idle"):
+                mins = max(1, round((time.time() - started["at"]) / 60))
+                self.hass.async_create_task(self.post(HOUSE, v["done"].format(robot=self._ent_name(robot), min=mins), kind="house", push=False, to=[self.sender_of(user_id)]))
+                _stop()
+
+        def _stop() -> None:
+            if (u := self._vac_watch.pop(robot, None)) is not None:
+                u()
+
+        self._vac_watch[robot] = track(self.hass, [robot], _changed)
 
     async def local_answer(self, user_id: str | None, text: str, speaker: bool = False) -> str | None:
         """The house's own questions, answered from what it already knows - before Assist or an AI (smart.question).
@@ -1141,6 +1219,8 @@ class Chat:
         no answer in 45 s), Home Assistant's answer is used with a small note, and the AI rests for 30 minutes."""
         if (own := await self.local_answer(user_id, text)) is not None:
             return await self.post(HOUSE, own, kind="assist", push=False, to=[self.sender_of(user_id)])
+        if (vac := await self.vacuum_answer(user_id, text)) is not None:
+            return await self.post(HOUSE, vac, kind="assist", push=False, to=[self.sender_of(user_id)])
         agent = self.agent or self.assist_agent()  # the chosen AI, or the one Assist uses
         if agent and not self.hass.states.get(agent) and agent != BUILTIN_AGENT:
             agent = None  # removed since: Home Assistant's own
