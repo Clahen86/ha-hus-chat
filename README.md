@@ -1,5 +1,7 @@
 # House Chat · Hus-chat
 
+<a href="https://ko-fi.com/clahen86"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" height="44" alt="Buy me a coffee at ko-fi.com"></a>
+
 <p align="center"><img src="custom_components/hus_chat/brand/icon@2x.png" width="120" alt="House Chat"></p>
 
 **The family's chat in Home Assistant – and the house writes along.**
@@ -164,6 +166,3 @@ Indstillinger (⚙️ i chatten) → **🛟 Hjælp** for at skrive, hvad der er 
 
 MIT
 
----
-
-☕ If it makes your home better, you can [buy me a coffee on Ko-fi](https://ko-fi.com/clahen86). Thank you!
