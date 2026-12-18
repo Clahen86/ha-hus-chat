@@ -6,6 +6,9 @@ Like it? A coffee helps me keep making it – thank you! ☕
 
 Newest first. Each version lists what changed since the one before.
 
+## 0.17.1 – 2026-12-18
+- Bugfix
+
 ## 0.17.0 – 2026-11-29
 
 - Robot vacuum from the chat: write or say "vacuum the kitchen", "vacuum Krea and the laundry room" or "vacuum the basement" to the house. Each room goes to the robot Home Assistant has it mapped to, and you get a word when it's done or stuck. Nothing to set up in House Chat
